@@ -12,11 +12,17 @@ RepoSpark 是一個不需要後端、不需要登入、打開就能用的開源�
 
 - README.md
 - LAUNCH_CHECKLIST.md
-- ISSUE_TEMPLATES.md
+- CONTRIBUTING.md
+- SECURITY.md
+- `.github/ISSUE_TEMPLATE/bug_report.md`
+- `.github/ISSUE_TEMPLATE/feature_request.md`
+- `.github/ISSUE_TEMPLATE/good_first_issue.md`
+- `.github/workflows/ci.yml`
 - SOCIAL_POSTS.md
 - GitHub topics 建議
 - GitHub social preview 封面圖
 - Launch readiness score
+- Launch Pack JSON，可一次帶走所有建議檔案
 
 它不是要取代你的思考，而是把「專案要怎麼讓路人 10 秒內看懂」這件事變得更具體。
 
@@ -35,11 +41,14 @@ RepoSpark 把這些容易被忽略的「開源展示細節」集中成一個小�
 ## 功能
 
 - **即時 README 產生器**：輸入專案資訊後立即生成繁體中文 README 草稿。
+- **多語系輸出**：支援繁體中文、英文與日文 README 草稿。
+- **README 模板**：提供工具型、函式庫、資源清單、桌面軟體四種定位。
 - **Launch Checklist**：列出發布前應該補齊的文件、Demo、CI 與社群準備。
-- **Issue Template 草稿**：快速產生 bug report、feature request、good first issue 結構。
+- **完整開源文件包**：產生 CONTRIBUTING、SECURITY、CI workflow 與 issue templates。
 - **社群發布文案**：產生短版、GitHub 發布文、Reddit / Discord 版文案。
 - **Topics 建議**：依專案類型與技術棧生成 GitHub topics。
 - **封面圖下載**：用 Canvas 產生 GitHub social preview 風格圖。
+- **GitHub / package.json 匯入**：可從 repo URL 或 package.json 自動帶入名稱、描述、技術棧與授權。
 - **本機儲存**：資料存在瀏覽器 localStorage，不上傳任何內容。
 
 ## 快速開始
@@ -85,12 +94,14 @@ npm test
 
 ## Roadmap
 
-- [ ] 多語系輸出：繁中、英文、日文
-- [ ] 匯出完整 `.github/ISSUE_TEMPLATE` 資料夾
-- [ ] 產生 CONTRIBUTING.md 與 SECURITY.md
-- [ ] 加入 GitHub repository health check
-- [ ] 支援從 `package.json` 或 GitHub repo URL 自動讀取資訊
-- [ ] 提供更多 README 風格模板
+- [x] 多語系輸出：繁中、英文、日文
+- [x] 產生 CONTRIBUTING.md、SECURITY.md 與 CI workflow
+- [x] 產生完整 `.github/ISSUE_TEMPLATE` 內容
+- [x] 支援從 `package.json` 或 GitHub repo URL 自動讀取資訊
+- [x] 提供多種 README 風格模板
+- [ ] 匯出真正的 zip 檔，而不是 Launch Pack JSON
+- [ ] GitHub repository health check 加入 stars、issues、最近 commit 與 release 狀態
+- [ ] 讓使用者自訂 README 區塊排序
 
 ## 設計原則
 

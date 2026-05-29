@@ -1,6 +1,10 @@
 import {
   buildLaunchKit,
+  outputFileLabel,
+  parseGitHubRepoUrl,
+  projectFromPackageJson,
   renderDownloadName,
+  renderLaunchPack,
   sampleProject,
 } from "./generator.js";
 
@@ -9,9 +13,12 @@ const fields = {
   tagline: document.querySelector("#tagline"),
   audience: document.querySelector("#audience"),
   category: document.querySelector("#category"),
+  language: document.querySelector("#language"),
+  template: document.querySelector("#template"),
   features: document.querySelector("#features"),
   stack: document.querySelector("#stack"),
   demoUrl: document.querySelector("#demoUrl"),
+  repoUrl: document.querySelector("#repoUrl"),
   license: document.querySelector("#license"),
   install: document.querySelector("#install"),
   run: document.querySelector("#run"),
@@ -22,6 +29,7 @@ const outputName = document.querySelector("#outputName");
 const scoreLabel = document.querySelector("#scoreLabel");
 const projectJson = document.querySelector("#projectJson");
 const subtitle = document.querySelector(".topbar p");
+const packageInput = document.querySelector("#packageInput");
 const bannerCanvas = document.querySelector("#bannerCanvas");
 const bannerCtx = bannerCanvas.getContext("2d");
 const activeToolState = {
@@ -84,15 +92,24 @@ document.querySelector("#downloadBtn").addEventListener("click", () => {
   );
 });
 
+document.querySelector("#downloadPackBtn").addEventListener("click", () => {
+  const kit = buildLaunchKit(readForm());
+  downloadText(renderLaunchPack(kit), `${slugFileName(kit.project.name)}-launch-pack.json`, "application/json");
+  setStatus("Launch Pack 已下載");
+});
+
 document.querySelector("#newBtn").addEventListener("click", () => {
   loadProject({
     name: "",
     tagline: "",
     audience: "",
     category: "developer-tool",
+    language: "zh-Hant",
+    template: "tool",
     features: "",
     stack: "",
     demoUrl: "",
+    repoUrl: "",
     license: "MIT",
     install: "npm install",
     run: "npm run dev",
@@ -108,6 +125,40 @@ document.querySelector("#importBtn").addEventListener("click", async () => {
     setStatus("專案 JSON 已匯入");
   } catch {
     setStatus("JSON 格式無法讀取");
+  }
+});
+
+document.querySelector("#importPackageBtn").addEventListener("click", () => {
+  packageInput.click();
+});
+
+packageInput.addEventListener("change", async () => {
+  const file = packageInput.files?.[0];
+  if (!file) return;
+  try {
+    const nextProject = projectFromPackageJson(await file.text(), readForm());
+    loadProject(nextProject);
+    setStatus("已讀取 package.json");
+  } catch {
+    setStatus("package.json 無法讀取");
+  } finally {
+    packageInput.value = "";
+  }
+});
+
+document.querySelector("#analyzeRepoBtn").addEventListener("click", async () => {
+  const parsed = parseGitHubRepoUrl(fields.repoUrl.value);
+  if (!parsed) {
+    setStatus("請貼上 GitHub repo URL");
+    return;
+  }
+  setStatus("分析 GitHub 中");
+  try {
+    const nextProject = await hydrateFromGitHub(parsed, readForm());
+    loadProject(nextProject);
+    setStatus("GitHub 分析完成");
+  } catch {
+    setStatus("GitHub 讀取失敗");
   }
 });
 
@@ -129,7 +180,8 @@ function update() {
 
 function loadProject(project) {
   for (const [key, field] of Object.entries(fields)) {
-    field.value = project[key] ?? "";
+    const value = project[key] ?? sampleProject[key] ?? "";
+    field.value = Array.isArray(value) ? value.join(key === "features" ? "\n" : ", ") : value;
   }
   writeLocalProject(readForm());
   update();
@@ -239,15 +291,6 @@ function wrapText(text, x, y, maxWidth, lineHeight) {
   bannerCtx.fillText(line, x, y);
 }
 
-function outputFileLabel(type) {
-  return {
-    readme: "README.md",
-    checklist: "LAUNCH_CHECKLIST.md",
-    issues: "ISSUE_TEMPLATES.md",
-    social: "SOCIAL_POSTS.md",
-  }[type] || "README.md";
-}
-
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -265,6 +308,36 @@ function downloadText(text, filename, type) {
   link.download = filename;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+async function hydrateFromGitHub({ owner, repo }, current) {
+  const repoResponse = await fetch(`https://api.github.com/repos/${owner}/${repo}`);
+  if (!repoResponse.ok) throw new Error("repo fetch failed");
+  const repoData = await repoResponse.json();
+  const next = {
+    ...current,
+    name: repoData.name || repo,
+    tagline: repoData.description || current.tagline || "",
+    demoUrl: repoData.homepage || current.demoUrl || "",
+    repoUrl: repoData.html_url || `https://github.com/${owner}/${repo}`,
+    audience: current.audience || "GitHub 開源使用者",
+    license: repoData.license?.spdx_id || current.license || "MIT",
+  };
+
+  try {
+    const packageResponse = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/HEAD/package.json`);
+    if (packageResponse.ok) return projectFromPackageJson(await packageResponse.text(), next);
+  } catch {
+    return next;
+  }
+  return next;
+}
+
+function slugFileName(value) {
+  return String(value || "project")
+    .toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "project";
 }
 
 function setStatus(message) {
