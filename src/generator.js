@@ -548,9 +548,12 @@ jobs:
 }
 
 export function parseGitHubRepoUrl(value) {
-  const match = clean(value).match(/^https?:\/\/github\.com\/([^/\s]+)\/([^/\s#?]+)\/?$/i);
-  if (!match) return null;
-  return { owner: match[1], repo: match[2].replace(/\.git$/i, "") };
+  const text = clean(value);
+  const match = text.match(/^(?:https?:\/\/)?github\.com\/([^/\s#?]+)\/([^/\s#?]+)(?:\/(?:tree|blob|issues|pull|releases|wiki|discussions)\/.*)?\/?$/i);
+  if (match) return { owner: match[1], repo: match[2].replace(/\.git$/i, "") };
+  const shorthand = text.match(/^([^/\s#?]+)\/([^/\s#?]+)$/);
+  if (shorthand) return { owner: shorthand[1], repo: shorthand[2].replace(/\.git$/i, "") };
+  return null;
 }
 
 export function projectFromPackageJson(packageJson, current = {}) {
@@ -558,13 +561,14 @@ export function projectFromPackageJson(packageJson, current = {}) {
   const scripts = pkg.scripts || {};
   const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
   const stack = inferStackFromDependencies(deps);
+  const featureDraft = keywordsToFeatures(pkg.keywords || []);
   return normalizeProject({
     ...current,
-    name: current.name || pkg.name || "",
-    tagline: current.tagline || pkg.description || "",
-    features: current.features || keywordsToFeatures(pkg.keywords || []),
-    stack: current.stack || stack.join(", "),
-    license: current.license || pkg.license || "MIT",
+    name: pkg.name || current.name || "",
+    tagline: pkg.description || current.tagline || "",
+    features: featureDraft || current.features || "",
+    stack: stack.join(", ") || current.stack || "",
+    license: pkg.license || current.license || "MIT",
     install: current.install || "npm install",
     run: current.run || (scripts.dev ? "npm run dev" : scripts.start ? "npm start" : "npm test"),
   });
@@ -674,4 +678,3 @@ function unique(items) {
 function clamp(value) {
   return Math.max(0, Math.min(100, value));
 }
-

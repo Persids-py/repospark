@@ -10,6 +10,19 @@ RepoSpark 是一個不需要後端、不需要登入、打開就能用的開源�
 
 ![RepoSpark 介面截圖](docs/repospark.png)
 
+## 最快使用方式
+
+把 GitHub repository URL 貼到頁面上方的輸入框，按下「生成」，RepoSpark 會自動讀取 repo 名稱、描述、homepage、license、語言、topics，以及可用的 `package.json`，接著產生 README 與完整 Launch Kit。
+
+支援的格式包含：
+
+```text
+https://github.com/owner/repo
+github.com/owner/repo.git
+owner/repo
+https://github.com/owner/repo/tree/main/src
+```
+
 - README.md
 - LAUNCH_CHECKLIST.md
 - CONTRIBUTING.md

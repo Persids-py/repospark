@@ -37,6 +37,18 @@ assert.deepEqual(parseGitHubRepoUrl("https://github.com/Persids-py/repospark"), 
   owner: "Persids-py",
   repo: "repospark",
 });
+assert.deepEqual(parseGitHubRepoUrl("github.com/Persids-py/repospark.git"), {
+  owner: "Persids-py",
+  repo: "repospark",
+});
+assert.deepEqual(parseGitHubRepoUrl("https://github.com/Persids-py/repospark/tree/main/src"), {
+  owner: "Persids-py",
+  repo: "repospark",
+});
+assert.deepEqual(parseGitHubRepoUrl("Persids-py/repospark"), {
+  owner: "Persids-py",
+  repo: "repospark",
+});
 assert.ok(renderLaunchPack(kit).includes("README.md"));
 
 const english = buildLaunchKit({ ...sampleProject, language: "en", template: "library" });

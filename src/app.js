@@ -29,6 +29,7 @@ const outputName = document.querySelector("#outputName");
 const scoreLabel = document.querySelector("#scoreLabel");
 const projectJson = document.querySelector("#projectJson");
 const subtitle = document.querySelector(".topbar p");
+const quickRepoUrl = document.querySelector("#quickRepoUrl");
 const packageInput = document.querySelector("#packageInput");
 const bannerCanvas = document.querySelector("#bannerCanvas");
 const bannerCtx = bannerCanvas.getContext("2d");
@@ -128,6 +129,21 @@ document.querySelector("#importBtn").addEventListener("click", async () => {
   }
 });
 
+document.querySelector("#quickAnalyzeBtn").addEventListener("click", () => {
+  analyzeGitHubUrl(quickRepoUrl.value);
+});
+
+quickRepoUrl.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    analyzeGitHubUrl(quickRepoUrl.value);
+  }
+});
+
+quickRepoUrl.addEventListener("paste", () => {
+  window.setTimeout(() => analyzeGitHubUrl(quickRepoUrl.value), 60);
+});
+
 document.querySelector("#importPackageBtn").addEventListener("click", () => {
   packageInput.click();
 });
@@ -146,8 +162,12 @@ packageInput.addEventListener("change", async () => {
   }
 });
 
-document.querySelector("#analyzeRepoBtn").addEventListener("click", async () => {
-  const parsed = parseGitHubRepoUrl(fields.repoUrl.value);
+document.querySelector("#analyzeRepoBtn").addEventListener("click", () => {
+  analyzeGitHubUrl(fields.repoUrl.value);
+});
+
+async function analyzeGitHubUrl(value) {
+  const parsed = parseGitHubRepoUrl(value);
   if (!parsed) {
     setStatus("請貼上 GitHub repo URL");
     return;
@@ -156,11 +176,12 @@ document.querySelector("#analyzeRepoBtn").addEventListener("click", async () => 
   try {
     const nextProject = await hydrateFromGitHub(parsed, readForm());
     loadProject(nextProject);
+    quickRepoUrl.value = nextProject.repoUrl;
     setStatus("GitHub 分析完成");
   } catch {
     setStatus("GitHub 讀取失敗");
   }
-});
+}
 
 update();
 
@@ -311,9 +332,16 @@ function downloadText(text, filename, type) {
 }
 
 async function hydrateFromGitHub({ owner, repo }, current) {
-  const repoResponse = await fetch(`https://api.github.com/repos/${owner}/${repo}`);
+  const headers = { Accept: "application/vnd.github+json" };
+  const repoResponse = await fetch(`https://api.github.com/repos/${owner}/${repo}`, { headers });
   if (!repoResponse.ok) throw new Error("repo fetch failed");
   const repoData = await repoResponse.json();
+  const [languages, repoTopics] = await Promise.all([
+    fetchJson(`https://api.github.com/repos/${owner}/${repo}/languages`, headers).catch(() => ({})),
+    fetchJson(`https://api.github.com/repos/${owner}/${repo}/topics`, headers).catch(() => ({ names: [] })),
+  ]);
+  const languageStack = Object.keys(languages).slice(0, 5);
+  const topicFeatures = (repoTopics.names || []).slice(0, 5).map((topic) => `支援 ${topic} 相關工作流`).join("\n");
   const next = {
     ...current,
     name: repoData.name || repo,
@@ -322,6 +350,8 @@ async function hydrateFromGitHub({ owner, repo }, current) {
     repoUrl: repoData.html_url || `https://github.com/${owner}/${repo}`,
     audience: current.audience || "GitHub 開源使用者",
     license: repoData.license?.spdx_id || current.license || "MIT",
+    features: topicFeatures || current.features,
+    stack: languageStack.join(", ") || current.stack,
   };
 
   try {
@@ -333,6 +363,12 @@ async function hydrateFromGitHub({ owner, repo }, current) {
   return next;
 }
 
+async function fetchJson(url, headers) {
+  const response = await fetch(url, { headers });
+  if (!response.ok) throw new Error(`fetch failed: ${url}`);
+  return response.json();
+}
+
 function slugFileName(value) {
   return String(value || "project")
     .toLowerCase()
@@ -341,9 +377,11 @@ function slugFileName(value) {
 }
 
 function setStatus(message) {
-  document.querySelector("#saveState").textContent = message;
+  const statusElement = document.querySelector("#statusText");
+  if (!statusElement) return;
+  statusElement.textContent = message;
   window.setTimeout(() => {
-    document.querySelector("#saveState").textContent = "local";
+    statusElement.textContent = "Ready";
   }, 1400);
 }
 

@@ -13,6 +13,11 @@
           <h1>RepoSpark</h1>
           <p>把 GitHub 專案打磨成更容易被理解、收藏與貢獻的開源 Launch Kit。</p>
         </div>
+        <div class="quick-import" role="search" aria-label="快速匯入 GitHub repository">
+          <input id="quickRepoUrl" type="url" placeholder="貼上 GitHub repo URL，一鍵生成 Launch Kit" />
+          <button id="quickAnalyzeBtn" type="button">生成</button>
+          <span id="statusText">Ready</span>
+        </div>
         <div class="topbar-actions">
           <button id="loadSampleBtn" type="button" title="載入範例">範例</button>
           <button id="copyOutputBtn" type="button" title="複製目前輸出">複製</button>
