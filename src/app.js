@@ -1,0 +1,301 @@
+import {
+  buildLaunchKit,
+  renderDownloadName,
+  sampleProject,
+} from "./generator.js";
+
+const fields = {
+  name: document.querySelector("#name"),
+  tagline: document.querySelector("#tagline"),
+  audience: document.querySelector("#audience"),
+  category: document.querySelector("#category"),
+  features: document.querySelector("#features"),
+  stack: document.querySelector("#stack"),
+  demoUrl: document.querySelector("#demoUrl"),
+  license: document.querySelector("#license"),
+  install: document.querySelector("#install"),
+  run: document.querySelector("#run"),
+};
+
+const outputText = document.querySelector("#outputText");
+const outputName = document.querySelector("#outputName");
+const scoreLabel = document.querySelector("#scoreLabel");
+const projectJson = document.querySelector("#projectJson");
+const subtitle = document.querySelector(".topbar p");
+const bannerCanvas = document.querySelector("#bannerCanvas");
+const bannerCtx = bannerCanvas.getContext("2d");
+const activeToolState = {
+  outputType: "readme",
+};
+
+loadProject(readLocalProject() || sampleProject);
+
+for (const field of Object.values(fields)) {
+  field.addEventListener("input", () => {
+    writeLocalProject(readForm());
+    update();
+  });
+}
+
+for (const tab of document.querySelectorAll(".tab")) {
+  tab.addEventListener("click", () => {
+    activeToolState.outputType = tab.dataset.output;
+    update();
+  });
+}
+
+for (const button of document.querySelectorAll(".tab")) {
+  button.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((item) => {
+      item.classList.toggle("active", item === button);
+    });
+  });
+}
+
+document.querySelector("#loadSampleBtn").addEventListener("click", () => {
+  loadProject(sampleProject);
+  setStatus("範例已載入");
+});
+
+document.querySelector("#copyOutputBtn").addEventListener("click", async () => {
+  await copyText(outputText.value);
+  setStatus("已複製目前輸出");
+});
+
+document.querySelector("#copyBtn").addEventListener("click", async () => {
+  await copyText(JSON.stringify(readForm(), null, 2));
+  setStatus("已複製專案 JSON");
+});
+
+document.querySelector("#copyBannerBtn").addEventListener("click", () => {
+  const link = document.createElement("a");
+  link.download = "repospark-social-preview.png";
+  link.href = bannerCanvas.toDataURL("image/png");
+  link.click();
+  setStatus("封面圖已下載");
+});
+
+document.querySelector("#downloadBtn").addEventListener("click", () => {
+  const kit = buildLaunchKit(readForm());
+  downloadText(
+    outputText.value,
+    renderDownloadName(activeToolState.outputType, kit.project.name),
+    "text/markdown",
+  );
+});
+
+document.querySelector("#newBtn").addEventListener("click", () => {
+  loadProject({
+    name: "",
+    tagline: "",
+    audience: "",
+    category: "developer-tool",
+    features: "",
+    stack: "",
+    demoUrl: "",
+    license: "MIT",
+    install: "npm install",
+    run: "npm run dev",
+  });
+  setStatus("已建立空白專案");
+});
+
+document.querySelector("#importBtn").addEventListener("click", async () => {
+  const pasted = window.prompt("貼上 RepoSpark 專案 JSON");
+  if (!pasted) return;
+  try {
+    loadProject(JSON.parse(pasted));
+    setStatus("專案 JSON 已匯入");
+  } catch {
+    setStatus("JSON 格式無法讀取");
+  }
+});
+
+update();
+
+function update() {
+  const kit = buildLaunchKit(readForm());
+  const output = kit[activeToolState.outputType] || kit.readme;
+  outputText.value = output;
+  projectJson.value = JSON.stringify(kit.project, null, 2);
+  outputName.textContent = outputFileLabel(activeToolState.outputType);
+  scoreLabel.textContent = kit.score.total;
+  subtitle.textContent = `${kit.project.name} · ${kit.score.total}/100 launch readiness`;
+  updateMeters(kit.score);
+  updateTips(kit.tips);
+  updateTopics(kit.topics);
+  drawBanner(kit);
+}
+
+function loadProject(project) {
+  for (const [key, field] of Object.entries(fields)) {
+    field.value = project[key] ?? "";
+  }
+  writeLocalProject(readForm());
+  update();
+}
+
+function readForm() {
+  return Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value]));
+}
+
+function updateMeters(score) {
+  document.querySelector("#clarityMeter").value = score.clarity;
+  document.querySelector("#demoMeter").value = score.demo;
+  document.querySelector("#maintainMeter").value = score.maintain;
+  document.querySelector("#shareMeter").value = score.share;
+}
+
+function updateTips(tips) {
+  document.querySelector("#tipCount").textContent = tips.length;
+  document.querySelector("#tipsList").innerHTML = tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join("");
+}
+
+function updateTopics(topics) {
+  document.querySelector("#topicsList").innerHTML = topics
+    .map((topic) => `<button type="button" data-topic="${escapeAttr(topic)}">${escapeHtml(topic)}</button>`)
+    .join("");
+  for (const button of document.querySelectorAll("[data-topic]")) {
+    button.addEventListener("click", async () => {
+      await copyText(button.dataset.topic);
+      setStatus(`已複製 topic: ${button.dataset.topic}`);
+    });
+  }
+}
+
+function drawBanner(kit) {
+  const { project, score } = kit;
+  const width = bannerCanvas.width;
+  const height = bannerCanvas.height;
+  bannerCtx.clearRect(0, 0, width, height);
+
+  const gradient = bannerCtx.createLinearGradient(0, 0, width, height);
+  gradient.addColorStop(0, "#f8fbff");
+  gradient.addColorStop(0.55, "#edf7f1");
+  gradient.addColorStop(1, "#fff6e6");
+  bannerCtx.fillStyle = gradient;
+  bannerCtx.fillRect(0, 0, width, height);
+
+  bannerCtx.fillStyle = "#172033";
+  bannerCtx.font = "700 72px system-ui, sans-serif";
+  bannerCtx.fillText(project.name, 72, 130);
+
+  bannerCtx.font = "400 34px system-ui, sans-serif";
+  wrapText(project.tagline, 72, 190, 760, 46);
+
+  drawScoreGauge(900, 92, score.total);
+  drawPill(72, 360, project.category.replace("-", " "));
+  drawPill(272, 360, project.license);
+  drawPill(420, 360, `${project.stack.length || 1} stack items`);
+
+  bannerCtx.strokeStyle = "#172033";
+  bannerCtx.lineWidth = 3;
+  bannerCtx.strokeRect(70, 70, width - 140, height - 140);
+  bannerCtx.fillStyle = "#2563eb";
+  bannerCtx.fillRect(70, 430, width - 140, 18);
+  bannerCtx.fillStyle = "#10b981";
+  bannerCtx.fillRect(70, 448, (width - 140) * (score.total / 100), 18);
+}
+
+function drawScoreGauge(x, y, score) {
+  bannerCtx.fillStyle = "#172033";
+  bannerCtx.font = "700 92px system-ui, sans-serif";
+  bannerCtx.fillText(String(score), x, y + 90);
+  bannerCtx.font = "600 24px system-ui, sans-serif";
+  bannerCtx.fillText("Launch Score", x + 4, y + 126);
+  bannerCtx.strokeStyle = "#10b981";
+  bannerCtx.lineWidth = 18;
+  bannerCtx.beginPath();
+  bannerCtx.arc(x + 72, y + 66, 98, Math.PI * 0.85, Math.PI * (0.85 + 1.3 * score / 100));
+  bannerCtx.stroke();
+}
+
+function drawPill(x, y, text) {
+  bannerCtx.fillStyle = "#ffffff";
+  bannerCtx.strokeStyle = "#c7d2fe";
+  bannerCtx.lineWidth = 2;
+  bannerCtx.beginPath();
+  bannerCtx.roundRect(x, y, 180, 54, 10);
+  bannerCtx.fill();
+  bannerCtx.stroke();
+  bannerCtx.fillStyle = "#172033";
+  bannerCtx.font = "600 22px system-ui, sans-serif";
+  bannerCtx.fillText(text, x + 20, y + 35);
+}
+
+function wrapText(text, x, y, maxWidth, lineHeight) {
+  const chars = [...text];
+  let line = "";
+  for (const char of chars) {
+    const testLine = line + char;
+    if (bannerCtx.measureText(testLine).width > maxWidth && line) {
+      bannerCtx.fillText(line, x, y);
+      line = char;
+      y += lineHeight;
+    } else {
+      line = testLine;
+    }
+  }
+  bannerCtx.fillText(line, x, y);
+}
+
+function outputFileLabel(type) {
+  return {
+    readme: "README.md",
+    checklist: "LAUNCH_CHECKLIST.md",
+    issues: "ISSUE_TEMPLATES.md",
+    social: "SOCIAL_POSTS.md",
+  }[type] || "README.md";
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    outputText.select();
+    document.execCommand("copy");
+  }
+}
+
+function downloadText(text, filename, type) {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function setStatus(message) {
+  document.querySelector("#saveState").textContent = message;
+  window.setTimeout(() => {
+    document.querySelector("#saveState").textContent = "local";
+  }, 1400);
+}
+
+function readLocalProject() {
+  try {
+    return JSON.parse(localStorage.getItem("repospark-project"));
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalProject(project) {
+  localStorage.setItem("repospark-project", JSON.stringify(project));
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "\"": "&quot;",
+    "'": "&#039;",
+  })[char]);
+}
+
+function escapeAttr(value) {
+  return escapeHtml(value).replace(/"/g, "&quot;");
+}

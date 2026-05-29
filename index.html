@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RepoSpark</title>
+    <link rel="stylesheet" href="src/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <h1>RepoSpark</h1>
+          <p>把 GitHub 專案打磨成更容易被理解、收藏與貢獻的開源 Launch Kit。</p>
+        </div>
+        <div class="topbar-actions">
+          <button id="loadSampleBtn" type="button" title="載入範例">範例</button>
+          <button id="copyOutputBtn" type="button" title="複製目前輸出">複製</button>
+          <button id="downloadBtn" class="primary-button" type="button" title="下載目前輸出">下載</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="panel input-panel" aria-label="專案資料">
+          <section>
+            <div class="section-title">
+              <h2>專案定位</h2>
+              <span id="scoreLabel">0</span>
+            </div>
+            <label class="field">
+              <span>專案名稱</span>
+              <input id="name" type="text" maxlength="42" />
+            </label>
+            <label class="field">
+              <span>一句話說明</span>
+              <input id="tagline" type="text" maxlength="120" />
+            </label>
+            <label class="field">
+              <span>目標使用者</span>
+              <input id="audience" type="text" maxlength="80" />
+            </label>
+            <label class="field">
+              <span>專案類型</span>
+              <select id="category">
+                <option value="developer-tool">開發者工具</option>
+                <option value="ai-tool">AI 工具</option>
+                <option value="frontend-app">前端應用</option>
+                <option value="cli">CLI 工具</option>
+                <option value="learning">學習資源</option>
+                <option value="game-dev">遊戲開發工具</option>
+              </select>
+            </label>
+            <div class="button-grid">
+              <button id="newBtn" type="button">清空</button>
+              <button id="importBtn" type="button">匯入</button>
+              <button id="copyBtn" type="button">複製 JSON</button>
+              <button id="copyBannerBtn" type="button">下載封面</button>
+            </div>
+          </section>
+
+          <section>
+            <div class="section-title">
+              <h2>亮點</h2>
+              <span>每行一項</span>
+            </div>
+            <textarea id="features" class="compact-textarea" spellcheck="false"></textarea>
+            <label class="field">
+              <span>技術棧</span>
+              <input id="stack" type="text" />
+            </label>
+            <label class="field">
+              <span>Demo URL</span>
+              <input id="demoUrl" type="url" />
+            </label>
+          </section>
+
+          <section>
+            <div class="section-title">
+              <h2>維護資訊</h2>
+              <span>optional</span>
+            </div>
+            <label class="field">
+              <span>授權</span>
+              <select id="license">
+                <option>MIT</option>
+                <option>Apache-2.0</option>
+                <option>GPL-3.0</option>
+                <option>BSD-3-Clause</option>
+                <option>AGPL-3.0</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>安裝指令</span>
+              <input id="install" type="text" />
+            </label>
+            <label class="field">
+              <span>啟動指令</span>
+              <input id="run" type="text" />
+            </label>
+            <label class="field">
+              <span>專案 JSON 快照</span>
+              <textarea id="projectJson" class="compact-textarea" spellcheck="false" readonly></textarea>
+            </label>
+          </section>
+        </aside>
+
+        <section class="preview-column">
+          <div class="visual-card">
+            <canvas id="bannerCanvas" width="1200" height="520" aria-label="GitHub social preview"></canvas>
+          </div>
+
+          <div class="score-grid" aria-label="專案可分享度分析">
+            <div>
+              <span>清楚度</span>
+              <meter id="clarityMeter" min="0" max="100"></meter>
+            </div>
+            <div>
+              <span>可試用性</span>
+              <meter id="demoMeter" min="0" max="100"></meter>
+            </div>
+            <div>
+              <span>維護感</span>
+              <meter id="maintainMeter" min="0" max="100"></meter>
+            </div>
+            <div>
+              <span>傳播性</span>
+              <meter id="shareMeter" min="0" max="100"></meter>
+            </div>
+          </div>
+
+          <div class="output-toolbar">
+            <div class="tab-row" role="tablist" aria-label="輸出檔案">
+              <button class="tab active" data-output="readme" type="button">README.md</button>
+              <button class="tab" data-output="checklist" type="button">LAUNCH.md</button>
+              <button class="tab" data-output="issues" type="button">ISSUES.md</button>
+              <button class="tab" data-output="social" type="button">SOCIAL.md</button>
+            </div>
+            <span id="outputName">README.md</span>
+          </div>
+          <textarea id="outputText" class="output-textarea" spellcheck="false" aria-label="產生的內容"></textarea>
+        </section>
+
+        <aside class="panel insight-panel" aria-label="建議">
+          <section>
+            <div class="section-title">
+              <h2>Launch 建議</h2>
+              <span id="tipCount">0</span>
+            </div>
+            <ul id="tipsList" class="tips-list"></ul>
+          </section>
+
+          <section>
+            <div class="section-title">
+              <h2>GitHub Topics</h2>
+              <span>copy-ready</span>
+            </div>
+            <div id="topicsList" class="topics-list"></div>
+          </section>
+
+          <section>
+            <div class="section-title">
+              <h2>檔案清單</h2>
+              <span>starter</span>
+            </div>
+            <ul class="file-list">
+              <li>README.md</li>
+              <li>LICENSE</li>
+              <li>CONTRIBUTING.md</li>
+              <li>SECURITY.md</li>
+              <li>.github/ISSUE_TEMPLATE/bug_report.md</li>
+              <li>.github/workflows/ci.yml</li>
+            </ul>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>
